@@ -46,10 +46,13 @@ claude plugin marketplace add RICK-ORPHEN/squareone-formbot
 claude plugin install formbot@squareone-formbot
 ```
 
+すでに入っていると言われたら、最新にする: `claude plugin marketplace update squareone-formbot` → `claude plugin update formbot@squareone-formbot`
+
 入ったら、プラグインの場所を探して、依存を入れる。
 
 ```bash
-FB_ROOT=$(dirname "$(dirname "$(find ~/.claude/plugins -path '*formbot*' -name formbot.mjs -path '*/bin/*' 2>/dev/null | head -1)")")
+# 古い版が残っていることがあるので、いちばん新しく入った版を選ぶ
+FB_ROOT=$(dirname "$(dirname "$(ls -t $(find ~/.claude/plugins -path '*formbot*' -name formbot.mjs -path '*/bin/*' 2>/dev/null) | head -1)")")
 echo "$FB_ROOT"
 cd "$FB_ROOT" && npm install --omit=dev
 ```
