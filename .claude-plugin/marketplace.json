@@ -1,0 +1,8 @@
+{
+  "name": "squareone-formbot",
+  "description": "SQUAREONE の問い合わせフォーム営業ツール",
+  "owner": { "name": "SQUAREONE Inc." },
+  "plugins": [
+    { "name": "formbot", "source": "./", "description": "問い合わせフォーム営業を Claude Code で動かす（探索・判定・送信）" }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "formbot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "formbot": "node bin/formbot.mjs",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "playwright-core": "^1.65.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "typescript": "^5.9"
+  },
+  "description": "問い合わせフォーム営業を、自分のパソコンと Claude Code で動かす（API キー・サーバー不要）",
+  "license": "MIT",
+  "bin": {
+    "formbot": "bin/formbot.mjs"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/RICK-ORPHEN/squareone-formbot"
+  }
+}

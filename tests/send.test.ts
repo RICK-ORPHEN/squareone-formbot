@@ -1,0 +1,49 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { start, posts, profile, msg } from './fixtures.ts';
+import { launch, UA } from '../lib/browser.ts';
+import { sendOne } from '../lib/send.ts';
+import type { Browser, BrowserContext } from 'playwright-core';
+import type { Server } from 'node:http';
+
+let server: Server, base: string, br: Browser, ctx: BrowserContext;
+before(async () => { ({ server, base } = await start()); br = await launch(); ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA }); });
+after(async () => { await br.close(); server.closeAllConnections(); server.close(); });
+
+const rec = (path: string) => ({ id: path, name: '株式会社送り先', form_url: base + path, hook: '大阪で機械部品の卸を手がけていらっしゃると拝見し、ご連絡いたしました。', choice: '' });
+
+test('確認画面のあるフォーム: 利用企業の情報で入れて送る', async () => {
+  const r = await sendOne(ctx, rec('/confirm'), profile, msg);
+  assert.equal(r.result, '送信済み', JSON.stringify(r).slice(0, 1500));
+  const p = posts.find(x => x.path === '/confirm/send')!;
+  assert.equal(p.data.company, '株式会社テスト商事');
+  assert.equal(p.data.name1, '山本'); assert.equal(p.data.name2, '花子');
+  assert.equal(p.data.kana, 'ヤマモト　ハナコ');
+  assert.equal(p.data.email, 'hanako@test-shoji.example');
+  assert.equal(p.data.tel, '0612345678');
+  assert.equal(p.data.kind, 'その他');
+  assert.match(p.data.body, /^株式会社送り先\r?\nご担当者様/);
+  assert.match(p.data.body, /株式会社テスト商事の山本と申します/);
+  assert.match(p.data.body, /https:\/\/test-shoji\.example\/book/);
+  assert.doesNotMatch(p.data.body, /スクエアワン|大沼|onuma/);
+});
+
+test('同じページで完了するフォーム', async () => {
+  const r = await sendOne(ctx, rec('/inline'), profile, msg);
+  assert.equal(r.result, '送信済み', JSON.stringify(r).slice(0, 1500));
+  const p = posts.find(x => x.path === '/inline/post')!;
+  assert.equal(p.data['your-company'], '株式会社テスト商事');
+  assert.equal(p.data.zip, '530-0001');
+  assert.equal(p.data.addr, '大阪府大阪市北区梅田1-2-3 テストビル5F');
+});
+
+test('営業お断りは送らない', async () => {
+  const r = await sendOne(ctx, rec('/ng'), profile, msg);
+  assert.match(r.result, /^送れず:営業お断り/);
+});
+
+test('画像認証は送らない', async () => {
+  const r = await sendOne(ctx, rec('/captcha'), profile, msg);
+  assert.equal(r.result, '送れず:画像認証');
+  assert.ok(!r.clicked);
+});
