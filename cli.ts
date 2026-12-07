@@ -57,10 +57,19 @@ async function main() {
       const c = need();
       const miss = [...missing(c.profile, c.offers[0] || {}), ...(c.offers.length ? [] : ['文面（offers）'])];
       if (c.profile.company === St.EXAMPLE_CONFIG.profile.company) miss.push('会社名がひな形のまま');
+      for (const o of c.offers) {
+        const tpl = /〇〇|（自社と商品の説明/;
+        if (tpl.test(o.pitch) || tpl.test(o.pitchShort) || tpl.test(o.subject) || o.name === '商品名') miss.push(`商品 ${o.key} の文面がひな形のまま`);
+        if ((o.pitchShort || '').length > 60) miss.push(`商品 ${o.key} の短い一言が60字を超えている`);
+      }
       if (miss.length) { say('足りない・直すところ:\n- ' + miss.join('\n- ')); process.exitCode = 1; break; }
-      say('設定は使えます。送られる本文の例:\n');
-      const o = c.offers[0];
-      say(bodies(c.profile, o, '株式会社〇〇', '（相手ごとの一文）と拝見し、ご連絡いたしました。').full);
+      say('設定は使えます。送られる本文の例（フォームの字数制限に合わせて、長い順に自動で選ばれます）:');
+      const labels: Record<string, string> = { full: '長い', short: '短い', mini: 'より短い', micro: '最短' };
+      for (const o of c.offers) {
+        const b = bodies(c.profile, o, '株式会社〇〇', '（相手ごとの一文）と拝見し、ご連絡いたしました。');
+        say(`\n==== 商品 ${o.key}: ${o.name} ／ 件名: ${o.subject} ====`);
+        for (const k of ['full', 'short', 'mini', 'micro'] as const) say(`\n--- ${labels[k]}（${b[k].length}字） ---\n${b[k]}`);
+      }
       break;
     }
     case 'import': {

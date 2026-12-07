@@ -9,7 +9,7 @@ export const profile: Profile = {
   industry: '卸売業', other: '業務効率化のご提案',
 };
 export const msg: Message = {
-  subject: '業務効率化のご案内（株式会社テスト商事）', pitch: '当社は〇〇を提供しています。\n紹介：https://test-shoji.example/p', pitchShort: '業務効率化のご提案でご連絡しました。', bookingUrl: 'https://test-shoji.example/book',
+  subject: '業務効率化のご案内（株式会社テスト商事）', pitch: '当社は受発注の自動化サービスを提供しています。\n紹介：https://test-shoji.example/p', pitchShort: '業務効率化のご提案でご連絡しました。', bookingUrl: 'https://test-shoji.example/book',
 };
 
 const page = (body: string, head = '') => `<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${body}</body></html>`;

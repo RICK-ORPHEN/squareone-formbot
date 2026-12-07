@@ -21,7 +21,23 @@
 | 送信 | プログラム | フォームに入力し、確認画面 → 送信 → 完了表示まで確かめる |
 | 状況 | プログラム | 送れた・送れなかった・外した理由を数える |
 
-## はじめ方（10分）
+## いちばん簡単な始め方（Claude Code に1行貼るだけ）
+
+空のフォルダで Claude Code を開き、これを貼ってください。
+
+```
+https://github.com/RICK-ORPHEN/squareone-formbot/blob/main/SETUP.md を読んで、そのとおりにセットアップして
+```
+
+Claude Code が [SETUP.md](SETUP.md) に沿って、次の順に進めます。あなたは質問に答えて、本文と試運転の結果に OK を出すだけです。
+
+1. 道具の確認（Node.js・Chrome）とプラグインの導入
+2. 聞き取り: 会社と送り主 → 売りたいもの → 文面の調子 → 読んでほしい人（ペルソナ） → 送り先の条件 → 1日に送る数
+3. 送り先リストづくり（持っていなければ、条件から Claude Code がウェブで探して作る）
+4. 試運転（3社に入力だけして送らない）→ OK なら送信を有効に
+5. 毎朝 9:30 の自動実行を、このパソコンに入れる（パソコンが起きていれば、平日は毎朝自動で探す・判定する・送る）
+
+## 手動で始める場合（10分）
 
 必要なもの: [Claude Code](https://code.claude.com)、Node.js 22.18 以降、Google Chrome
 
@@ -62,8 +78,11 @@
 - 自動にしたいときは、パソコンの定期実行（macOS の launchd、cron など）で次を平日 9:30 に動かします
 
   ```
-  cd 作業フォルダ && claude -p "/formbot:formbot 判定待ちを全部判定して、今日の分を送って、結果を3行で" --permission-mode acceptEdits
+  cd 作業フォルダ && claude -p "/formbot:formbot 判定待ちを全部判定して、今日の分を送って、結果を3行で" \
+    --allowedTools "Bash(node *),Read,Write,Edit,Glob,Grep" --permission-prompts none
   ```
+
+  設定のしかた（macOS の launchd・Windows のタスク スケジューラ・cron）は [SETUP.md](SETUP.md) のステップ 6 にあります。Claude Code に「SETUP.md のステップ 6 だけやって」と頼めば入れてくれます
 
 ## 決まり（プログラムが守るもの）
 

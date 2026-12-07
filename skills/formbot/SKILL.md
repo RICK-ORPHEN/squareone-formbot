@@ -21,6 +21,8 @@ node "<Base directory>/../../bin/formbot.mjs" <コマンド>
 
 ## 流れ
 
+初めての利用者で、設定ファイルがまだ無いときは、プラグイン本体の `SETUP.md`（`<Base directory>/../../SETUP.md`）を読み、その聞き取りの順に進める。
+
 1. `formbot init` → `formbot-data/config.json` ができる。利用者に聞きながら埋める
    - profile: 会社名・部署・氏名（漢字・カタカナ・ローマ字）・メール・電話（ハイフン入り）・郵便番号（ハイフン入り）・住所（都道府県／市区町村／番地／建物）・自社サイト・業種欄の言葉・「その他」補足欄の一言
    - offers: 商品ごとに 件名・本文の段落（pitch）・短い一言（pitchShort）・予約ページURL（任意）・向いている相手（fitsWhom、空なら誰にでも）。3つまでが目安
