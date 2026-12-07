@@ -63,8 +63,8 @@ export function bodies(p: Profile, m: Message, name: string, hook: string, nourl
   const pitch = nourl ? stripUrls(m.pitch) : m.pitch;
   const bookMini = m.bookingUrl && !nourl ? `\n${m.bookingUrl}` : '';
   const full = `${name}\nご担当者様\n\n突然のご連絡失礼いたします。${who}と申します。\n\n${hook}\n\n${pitch}\n\n30分ほどオンラインでご説明の機会をいただけないでしょうか。${book}\n\nご不要でしたら破棄いただけますと幸いです。\n\n${sig}\n${contact}`;
-  const short = `${name}\nご担当者様\n\n突然のご連絡失礼いたします。${who}と申します。\n\n${hook}\n\n30分ほどオンラインでご説明の機会をいただけないでしょうか。${book}\n\n${sig}\n${contact}`;
-  const mini = `${name} ご担当者様\n\n${who}と申します。${hook}\n\nオンラインで30分ほどご説明の機会をいただけましたら幸いです。${bookMini}\n\n${p.company} ${p.sei} ${p.mei}${nourl ? '' : '\n' + p.email}`;
+  const short = `${name}\nご担当者様\n\n突然のご連絡失礼いたします。${who}と申します。\n\n${hook}\n${m.pitchShort}\n\n30分ほどオンラインでご説明の機会をいただけないでしょうか。${book}\n\n${sig}\n${contact}`;
+  const mini = `${name} ご担当者様\n\n${who}と申します。${hook}\n${m.pitchShort}\n\nオンラインで30分ほどご説明の機会をいただけましたら幸いです。${bookMini}\n\n${p.company} ${p.sei} ${p.mei}${nourl ? '' : '\n' + p.email}`;
   const micro = `${name} ご担当者様\n${p.company}の${p.sei}です。${m.pitchShort}30分ほどオンラインでご説明の機会をいただけましたら幸いです。${bookMini}${nourl ? '' : '\n' + p.email}`;
   return { full, short, mini, micro };
 }

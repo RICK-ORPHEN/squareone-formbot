@@ -8,7 +8,7 @@ import type { Verdict } from './judge.ts';
 import type { DayCfg } from './bizday.ts';
 
 export type Settings = DayCfg & { daily_cap: number; enabled: boolean };
-export type Config = { profile: Profile; offers: Offer[]; rules: { competitors: string; extraNg?: string }; settings: Settings; blocklist: string[] };
+export type Config = { profile: Profile; offers: Offer[]; rules: { competitors: string; extraNg?: string; target?: string }; settings: Settings; blocklist: string[] };
 export type Stage = 'crawl' | 'judge' | 'queue' | 'done' | 'skip';
 export type TargetRow = {
   id: string; name: string; url: string; kubun: string; stage: Stage;
@@ -31,8 +31,8 @@ export const EXAMPLE_CONFIG: Config = {
     email: 'taro@example.co.jp', tel: '03-1234-5678', zip: '100-0001', pref: '東京都', city: '千代田区', street: '千代田1-1', building: '', url: 'https://example.co.jp/',
     industry: '情報通信業', other: '業務効率化のご提案',
   },
-  offers: [{ key: 'p0', name: '商品名', fitsWhom: '', subject: '〇〇のご案内（株式会社〇〇）', pitch: '当社は〇〇を提供しています。（自社と商品の説明を2〜4行で）', pitchShort: '〇〇のご提案でご連絡しました。', bookingUrl: '' }],
-  rules: { competitors: '（自社と同業の会社の説明。例: AI・DX・営業支援の会社）' },
+  offers: [{ key: 'p0', name: '商品名', fitsWhom: '', subject: '〇〇のご案内（株式会社〇〇）', pitch: '当社は〇〇を提供しています。（自社と商品の説明を2〜4行で）', pitchShort: '当社は〇〇を提供しています。', bookingUrl: '' }],
+  rules: { competitors: '（自社と同業の会社の説明。例: AI・DX・営業支援の会社）', target: '' },
   settings: { daily_cap: 50, enabled: false, hours: [9, 19] },
   blocklist: [],
 };
@@ -44,6 +44,7 @@ export const hasConfig = () => existsSync(P('config.json'));
 export const loadTargets = (): TargetRow[] => readJson<TargetRow[]>('targets.json', []);
 export const saveTargets = (t: TargetRow[]) => writeJson('targets.json', t);
 
+export function logDry(s: Record<string, unknown>) { ensureDir(); appendFileSync(P('dry.jsonl'), JSON.stringify(s) + '\n'); }
 export function logSend(s: SendLog) { ensureDir(); appendFileSync(P('sends.jsonl'), JSON.stringify(s) + '\n'); }
 export function loadSends(): SendLog[] {
   try { return readFileSync(P('sends.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)); } catch { return []; }

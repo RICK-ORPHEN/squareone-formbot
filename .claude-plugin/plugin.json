@@ -1,6 +1,6 @@
 {
   "name": "formbot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "問い合わせフォーム営業を、自分のパソコンと Claude Code で動かす。送り先の判定は Claude Code 自身が行うので API キーもサーバーも不要",
   "author": { "name": "SQUAREONE Inc." },
   "homepage": "https://github.com/RICK-ORPHEN/squareone-formbot",

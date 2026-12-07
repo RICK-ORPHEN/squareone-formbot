@@ -104,7 +104,7 @@ async function main() {
       if (!todo.length) { say('探索待ちの会社はありません。'); break; }
       say(`${todo.length} 社のサイトから問い合わせフォームを探します（送信はしません）。`);
       const br = await launch(); const ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA });
-      let k = 0, found = 0;
+      let k = 0, found = 0, doneN = 0;
       const worker = async () => {
         while (k < todo.length) {
           const x = todo[k++];
@@ -115,7 +115,7 @@ async function main() {
           if (rec.status !== '送信可') { x.stage = 'skip'; x.skip_reason = rec.status; }
           else { const tr = triage(x.name, x.kubun, rec); if (tr.ok) { x.stage = 'judge'; x.cand = tr.cand; x.choice = tr.cand.choice.slice(0, 10); found++; } else { x.stage = 'skip'; x.skip_reason = tr.reason; } }
           St.saveTargets(t);
-          say(`  ${k}/${todo.length} ${x.stage === 'judge' ? '判定へ' : '外す: ' + x.skip_reason}`);
+          say(`  ${++doneN}/${todo.length} ${x.name}: ${x.stage === 'judge' ? '判定へ' : '外す（' + x.skip_reason + '）'}`);
         }
       };
       try { await Promise.all(Array.from({ length: conc }, worker)); } finally { await br.close().catch(() => undefined); }
@@ -127,7 +127,7 @@ async function main() {
       const t = St.loadTargets(); const rows = t.filter(x => x.stage === 'judge').slice(0, n);
       if (!rows.length) { say('判定待ちの会社はありません。'); break; }
       const items = rows.map((x, i) => ({ i, 社名: x.cand!.name, 窓口: x.cand!.title, 選択肢: x.cand!.choice, サイト: x.cand!.desc }));
-      const rules = rulesText({ offers: c.offers.map(o => ({ key: o.key, name: o.name, fitsWhom: o.fitsWhom })), competitors: c.rules.competitors, extraNg: c.rules.extraNg });
+      const rules = rulesText({ offers: c.offers.map(o => ({ key: o.key, name: o.name, fitsWhom: o.fitsWhom })), competitors: c.rules.competitors, extraNg: c.rules.extraNg, target: c.rules.target });
       writeFileSync(St.pendingPath(), JSON.stringify({ ids: rows.map(x => x.id), rules, items }, null, 2));
       say(`## 判定の決まり\n${rules}\n\n## 判定する会社（${items.length} 社）\n${JSON.stringify(items, null, 1)}\n\n## やること\n上の決まりで全社を判定し、JSON配列だけを ${St.answerPath()} に書いてから \`formbot judge-apply\` を実行する。`);
       break;
@@ -174,7 +174,12 @@ async function main() {
           const { shots, ...detail } = res;
           if (shots?.result && res.result !== '送信済み') writeFileSync(St.shotPath(`${x.id.replace(/[^\w.-]/g, '_')}.jpg`), Buffer.from(shots.result, 'base64'));
           say(`  ${k + 1}/${q.length} ${res.result}`);
-          if (dry) continue;
+          if (dry) {   // 送らない試し。入力した画面と、何をどう入力したかを残す（送信の記録とは別）
+            const f = `dry_${x.id.replace(/[^\w.-]/g, '_')}.jpg`;
+            if (shots?.input) { writeFileSync(St.shotPath(f), Buffer.from(shots.input, 'base64')); say(`      画面: formbot-data/shots/${f}`); }
+            St.logDry({ at: St.now(), id: x.id, name: x.name, offer: offer.key, hook: x.hook, result: res.result, shot: shots?.input ? f : null, detail });
+            continue;
+          }
           x.tries += 1; x.updated_at = St.now();
           if (settled(res) || x.tries >= 2) x.stage = 'done'; else x.retry_after = new Date(Date.now() + 20 * 3600000).toISOString();   // 未送信は次の送信日にもう一度（2回まで）
           St.logSend({ at: St.now(), id: x.id, name: x.name, result: res.result, clicked: !!res.clicked, detail });

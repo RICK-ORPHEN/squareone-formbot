@@ -3,7 +3,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { start, posts, profile, msg } from './fixtures.ts';
@@ -41,6 +41,10 @@ test('ひと通りの流れ', async () => {
 
   assert.match(await fb('send'), /送信が止まっています/);   // 有効にするまでは送らない
   assert.match(await fb('send', '--dry'), /dry-run:入力のみ/);
+  // 送らない試しでも、入力した画面と入力の記録が残る（送信の記録には入らない）
+  assert.ok(readdirSync(join(dir, 'shots')).some(f => f.startsWith('dry_')), 'dry の画面が保存される');
+  assert.match(readFileSync(join(dir, 'dry.jsonl'), 'utf8'), /dry-run:入力のみ/);
+  assert.ok(!existsSync(join(dir, 'sends.jsonl')), 'dry は送信の記録に入らない');
   assert.equal(posts.length, 0);
   const c2 = JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8')); c2.settings.enabled = true; writeFileSync(join(dir, 'config.json'), JSON.stringify(c2));
   assert.match(await fb('send'), /1\/1 送信済み/);

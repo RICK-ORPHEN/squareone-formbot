@@ -2,7 +2,7 @@
 import type { Candidate } from './triage.ts';
 
 export type Offer = { key: string; name: string; fitsWhom: string };   // 例: {key:'cockpit', name:'SQUAREONE Cockpit', fitsWhom:'卸・商社・販売代理店・特約店'}
-export type JudgeRules = { offers: Offer[]; competitors: string; extraNg?: string };
+export type JudgeRules = { offers: Offer[]; competitors: string; extraNg?: string; target?: string };
 export type Verdict = { i: number; ok: boolean; offer?: string; hook?: string; reason?: string };
 
 const ENDINGS = /(いらっしゃる|れている)$/;   // 「〜を手がけていらっしゃる」「〜を製造されている」など、相手を立てる言い方で終わっているか
@@ -16,7 +16,9 @@ export function system(rules: JudgeRules) {
 3) 同業: ${rules.competitors || '（指定なし）'}
 4) 説明文から事業内容が具体的に読めない（空・メニューの羅列・社名だけ・理念だけ）
 5) 金融商品・投資運用の会社${rules.extraNg ? '\n6) ' + rules.extraNg : ''}
-消費者向けかどうか・同業かどうかで迷ったら送らない。
+消費者向けかどうか・同業かどうかで迷ったら送らない。${rules.target ? `
+送りたい相手（利用者の指定）: ${rules.target}
+この条件に当てはまる会社は、個人向けの仕事を一部含んでいても、事業の中心が法人や専門サービスなら送ってよい。条件に当てはまらない会社は送らない。` : ''}
 送ってよいものの例: 建設会社・ゼネコン・建設コンサルタント・設備工事（個人の住宅やリフォームが主でなければ法人向け）、業務用・法人向けの製品を扱う会社、製造業、卸・商社、物流、印刷、ソフトウェア開発（同業の条件に当たらなければ）。選択肢に「ご提案」「営業」「お取引」とある窓口は、営業の連絡を受け付けている窓口なので送ってよい。
 送る(ok=true)場合:
 - offer: 次から最も合うものの key を1つ選ぶ。向いている相手に当てはまらなければ、向いている相手が「特に限定しない」ものを選ぶ
