@@ -37,6 +37,17 @@ test('同じページで完了するフォーム', async () => {
   assert.equal(p.data.addr, '大阪府大阪市北区梅田1-2-3 テストビル5F');
 });
 
+test('name が mailformN の表: 会社名・氏名・部署・電話をメールで埋めない', async () => {
+  const r = await sendOne(ctx, rec('/mailform'), profile, msg);
+  assert.equal(r.result, '送信済み', JSON.stringify(r).slice(0, 1500));
+  const p = posts.find(x => x.path === '/mailform/post')!;
+  assert.equal(p.data.mailform1, '株式会社テスト商事');
+  assert.match(p.data.mailform7, /^山本[\s　]?花子$/);
+  assert.equal(p.data.mailform8, '営業部');
+  assert.equal(p.data.mailform3, 'hanako@test-shoji.example');
+  assert.match(p.data.mailform4, /^06-?1234-?5678$/);
+});
+
 test('営業お断りは送らない', async () => {
   const r = await sendOne(ctx, rec('/ng'), profile, msg);
   assert.match(r.result, /^送れず:営業お断り/);

@@ -35,6 +35,15 @@ const FORMS: Record<string, string> = {
     <p><label>メール<input name="your-email" type="email"></label></p><p><label>郵便番号<input name="zip"></label></p><p><label>ご住所<input name="addr"></label></p><p><label>内容<textarea name="your-message"></textarea></label></p>
     <input type="submit" value="送信"></form><div id="out"></div>
     <script>document.getElementById('f').onsubmit = async e => { e.preventDefault(); const fd = new FormData(e.target); await fetch('/inline/post', {method:'POST', body: new URLSearchParams(fd)}); e.target.style.display='none'; document.getElementById('out').innerText = 'お問い合わせありがとうございました。送信が完了しました。'; };</script>`),
+  // 欄の name がすべて mailformN の表（よくある CGI のメールフォーム）。会社名・氏名をメールで埋めない
+  '/mailform': page(`<h1>お問い合わせ</h1><form method="post" action="/mailform/post"><table>
+    <tr><th><span>※</span>御社名</th><td><input type="text" name="mailform1"></td></tr>
+    <tr><th>ご担当者様氏名</th><td><input type="text" name="mailform7"></td></tr>
+    <tr><th>ご担当者様部署</th><td><input type="text" name="mailform8"></td></tr>
+    <tr><th>メールアドレス</th><td><input type="text" name="mailform3"></td></tr>
+    <tr><th>電話番号</th><td><input type="text" name="mailform4"></td></tr>
+    <tr><th>お問い合わせ内容</th><td><textarea name="mailform5"></textarea></td></tr>
+    </table><input type="submit" value="送信する"></form>`),
   // 営業お断り
   '/ng': page(`<h1>お問い合わせ</h1><p>営業目的のお問い合わせはご遠慮ください。</p><form><input name="n"><input name="m" type="email"><textarea name="b"></textarea><button>送信</button></form>`),
   // 画像認証
