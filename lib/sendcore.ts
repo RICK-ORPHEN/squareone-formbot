@@ -225,7 +225,8 @@ const COMBO_OPT_JS = String.raw`() => { const vis = e => { const r = e.getBoundi
   let os = [...document.querySelectorAll('[role=option],[role=listbox] li,[class*=option],[class*=Option],[class*=menu] li,[class*=dropdown] li,[class*=list-item]')].filter(o => vis(o) && (o.innerText || '').trim() && (o.innerText || '').trim().length < 60 && o.children.length <= 3);
   if (!os.length) return null;
   const real = os.filter(o => !/選択してください|^-+$/.test(o.innerText.trim()));
-  const o = real.find(o => /^\s*その他|上記以外/.test(o.innerText)) || real.find(o => /その他/.test(o.innerText)) || real.find(o => /全般|一般/.test(o.innerText)) || real[real.length - 1];
+  const n1 = o => { const m = (o.innerText || '').replace(/,/g, '').match(/\d+/); return m ? +m[0] : Infinity; }; /* fo-size: 従業員数などの規模の一覧は最小の区分（最後の選択肢にしない） */ const sz = real.filter(o => /\d\s*(名|人)/.test(o.innerText)).length >= 3 ? real.reduce((a, o) => n1(o) < n1(a) ? o : a, real[0]) : null;
+  const o = sz || real.find(o => /^\s*その他|上記以外/.test(o.innerText)) || real.find(o => /その他/.test(o.innerText)) || real.find(o => /全般|一般/.test(o.innerText)) || real[real.length - 1];
   if (!o) return null; o.setAttribute('data-fo-opt', '1'); return o.innerText.trim().slice(0, 30); }`;
 
 export async function fillCombos(t: Target): Promise<string[]> {

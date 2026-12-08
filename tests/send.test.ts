@@ -54,6 +54,7 @@ test('従業員数は最小の区分・営業目的の欄はチェックする�
   const p = posts.find(x => x.path === '/size/post')!;
   assert.equal(p.data.emp, 'a');
   assert.equal(p.data.sales, '1');
+  assert.equal(p.data.sales2, '営業目的');
   assert.equal(p.data.mm, undefined);
   assert.equal(p.data.agree, 'on');
 });
