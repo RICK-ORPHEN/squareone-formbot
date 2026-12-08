@@ -48,6 +48,16 @@ test('name が mailformN の表: 会社名・氏名・部署・電話をメー�
   assert.match(p.data.mailform4, /^06-?1234-?5678$/);
 });
 
+test('従業員数は最小の区分・営業目的の欄はチェックする（メルマガは入れない）', async () => {
+  const r = await sendOne(ctx, rec('/size'), profile, msg);
+  assert.equal(r.result, '送信済み', JSON.stringify(r).slice(0, 1500));
+  const p = posts.find(x => x.path === '/size/post')!;
+  assert.equal(p.data.emp, 'a');
+  assert.equal(p.data.sales, '1');
+  assert.equal(p.data.mm, undefined);
+  assert.equal(p.data.agree, 'on');
+});
+
 test('営業お断りは送らない', async () => {
   const r = await sendOne(ctx, rec('/ng'), profile, msg);
   assert.match(r.result, /^送れず:営業お断り/);
