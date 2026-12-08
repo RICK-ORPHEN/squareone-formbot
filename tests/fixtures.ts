@@ -51,6 +51,7 @@ const FORMS: Record<string, string> = {
     <dt>従業員数<span>必須</span></dt><dd><label><input type="radio" name="emp" value="a" required>50名未満</label><label><input type="radio" name="emp" value="b">50〜299名</label><label><input type="radio" name="emp" value="c">300〜999名</label><label><input type="radio" name="emp" value="d">1000〜4999名</label><label><input type="radio" name="emp" value="e">5000名以上</label></dd>
     <dt>お問い合わせ内容</dt><dd><textarea name="body" required></textarea></dd>
     <dt>営業目的の場合はチェックを入れてください</dt><dd><label><input type="checkbox" name="sales" value="1"></label></dd>
+    <dt>ご用件の区分</dt><dd><label><input type="checkbox" name="sales2" value="営業目的">営業目的</label></dd>
     <dt>メールマガジン</dt><dd><label><input type="checkbox" name="mm" value="1">配信を希望する</label></dd>
     </dl><label><input type="checkbox" name="agree" required>個人情報の取り扱いに同意する</label><button type="submit">送信する</button></form>`),
   // 営業お断り
