@@ -54,6 +54,13 @@ const FORMS: Record<string, string> = {
     <dt>ご用件の区分</dt><dd><label><input type="checkbox" name="sales2" value="営業目的">営業目的</label></dd>
     <dt>メールマガジン</dt><dd><label><input type="checkbox" name="mm" value="1">配信を希望する</label></dd>
     </dl><label><input type="checkbox" name="agree" required>個人情報の取り扱いに同意する</label><button type="submit">送信する</button></form>`),
+  // 従業員数の選択肢が大きい順（5000名以上が先頭）。先頭を選ばず最小の区分にする（12/09 旧版で先頭を選んでいた）
+  '/size-rev': page(`<h1>お問い合わせ</h1><form method="post" action="/size-rev/post"><dl>
+    <dt>会社名</dt><dd><input name="co" required></dd>
+    <dt>メールアドレス</dt><dd><input type="email" name="em" required></dd>
+    <dt>従業員数<span>必須</span></dt><dd><label><input type="radio" name="emp" value="e" required>5000名以上</label><label><input type="radio" name="emp" value="d">1000〜4999名</label><label><input type="radio" name="emp" value="c">300〜999名</label><label><input type="radio" name="emp" value="b">50〜299名</label><label><input type="radio" name="emp" value="a">50名未満</label></dd>
+    <dt>お問い合わせ内容</dt><dd><textarea name="body" required></textarea></dd>
+    </dl><label><input type="checkbox" name="agree" required>個人情報の取り扱いに同意する</label><button type="submit">送信する</button></form>`),
   // 営業お断り
   '/ng': page(`<h1>お問い合わせ</h1><p>営業目的のお問い合わせはご遠慮ください。</p><form><input name="n"><input name="m" type="email"><textarea name="b"></textarea><button>送信</button></form>`),
   // 画像認証
