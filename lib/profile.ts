@@ -48,7 +48,8 @@ export function me(p: Profile) {
   };
 }
 
-export type Offer = Message & { key: string; name: string; fitsWhom: string };
+// size: この文面を送る会社の大きさ（'lt100'=100人未満だけ / 'ge100'=100人以上だけ / 無し=どちらも）。mark: リンクに付ける ?v= の印（無ければ key）
+export type Offer = Message & { key: string; name: string; fitsWhom: string; size?: 'lt100' | 'ge100'; mark?: string };
 
 export type Bodies = { full: string; short: string; mini: string; micro: string };
 
