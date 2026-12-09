@@ -52,3 +52,31 @@ test('ひと通りの流れ', async () => {
   assert.match(await fb('send'), /送信待ちの会社はありません/);   // 同じ会社には二度送らない
   assert.match(await fb('status'), /送信を終えた 1/);
 });
+
+test('並行して送る・同じフォームには1回だけ', async () => {
+  const d2 = mkdtempSync(join(tmpdir(), 'formbot-par-'));
+  const env2 = { ...process.env, FORMBOT_DIR: d2, FB_IGNORE_CLOCK: '1' };
+  const fb2 = async (...a: string[]) => (await run('node', ['bin/formbot.mjs', ...a], { env: env2, timeout: 600000 })).stdout;
+  await fb2('init');
+  const cfg = JSON.parse(readFileSync(join(d2, 'config.json'), 'utf8'));
+  cfg.profile = profile; cfg.offers = [{ key: 'p0', name: '業務改善サービス', fitsWhom: '', ...msg }]; cfg.rules = { competitors: 'AI・DX' };
+  cfg.settings.enabled = true; cfg.settings.workers = 2;
+  writeFileSync(join(d2, 'config.json'), JSON.stringify(cfg));
+  const csv = join(d2, 't.csv');
+  writeFileSync(csv, `社名,URL,法人番号\n株式会社一号,${base}/co1,2001\n株式会社二号,${base}/co2,2002\n株式会社一号販売,${base}/co1,2003\n`);
+  await fb2('import', csv);
+  await fb2('crawl', '--conc', '3');
+  await fb2('judge-prep');
+  const pend = JSON.parse(readFileSync(join(d2, 'judge/pending.json'), 'utf8'));
+  writeFileSync(join(d2, 'judge/answer.json'), JSON.stringify(pend.items.map((x: { i: number }) => ({ i: x.i, ok: true, offer: 'p0', hook: '大阪で機械部品の卸売を70年手がけている' }))));
+  await fb2('judge-apply');
+  const before = posts.filter(p => p.path === '/confirm/send').length;
+  const out = await fb2('send');
+  assert.match(out, /2 社ずつ並行/);
+  const sends = readFileSync(join(d2, 'sends.jsonl'), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  assert.equal(new Set(sends.map(s => s.id)).size, sends.length, '同じ会社に二度送らない');
+  const t = JSON.parse(readFileSync(join(d2, 'targets.json'), 'utf8'));
+  const forms = t.filter((x: { stage: string }) => x.stage === 'done').map((x: { crawl: { form_url: string } }) => x.crawl.form_url);
+  assert.equal(new Set(forms).size, forms.length, '同じフォームには1回だけ');
+  assert.equal(posts.filter(p => p.path === '/confirm/send').length - before, sends.filter(s => s.result === '送信済み').length);
+});
