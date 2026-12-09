@@ -10,6 +10,7 @@ import { system as rulesText, normalizeVerdicts, parseVerdicts } from './lib/jud
 import { sendWithTimeout, settled } from './lib/send.ts';
 import { closedNow, jstNow } from './lib/bizday.ts';
 import { bodies, missing } from './lib/profile.ts';
+import { pickOffer, marked } from './lib/variant.ts';
 
 const args = process.argv.slice(2);
 const cmd = args[0] || 'help';
@@ -37,9 +38,9 @@ function parseCsv(text: string) {
   if (cell || cur.length) { cur.push(cell); rows.push(cur); }
   const h = (rows[0] || []).map(x => x.trim().toLowerCase());
   const col = (...ns: string[]) => h.findIndex(x => ns.includes(x));
-  const iN = col('社名', '名称', '会社名', 'name'), iU = col('url', 'ホームページ', 'サイト'), iC = col('法人番号', 'corp_no', 'id'), iK = col('区分');
+  const iN = col('社名', '名称', '会社名', 'name'), iU = col('url', 'ホームページ', 'サイト'), iC = col('法人番号', 'corp_no', 'id'), iK = col('区分'), iE = col('従業員数', 'employees');
   if (iN < 0 || iU < 0) throw new Error('CSV の1行目に「社名」と「URL」の列が必要です');
-  return rows.slice(1).map(r => ({ name: (r[iN] || '').trim(), url: (r[iU] || '').trim(), id: iC >= 0 ? (r[iC] || '').trim() : '', kubun: iK >= 0 ? (r[iK] || '').trim() : '' })).filter(r => r.name && /\./.test(r.url));
+  return rows.slice(1).map(r => ({ name: (r[iN] || '').trim(), url: (r[iU] || '').trim(), id: iC >= 0 ? (r[iC] || '').trim() : '', kubun: iK >= 0 ? (r[iK] || '').trim() : '', employees: iE >= 0 && /^\d+$/.test((r[iE] || '').trim()) ? Number(r[iE]!.trim()) : undefined })).filter(r => r.name && /\./.test(r.url));
 }
 
 const todaySends = () => { const d = jstNow().date.toISOString().slice(0, 10); return St.loadSends().filter(s => jstNow(new Date(s.at)).date.toISOString().slice(0, 10) === d).length; };
@@ -82,7 +83,7 @@ async function main() {
         if (isBlocked(c, r.name, url)) { blocked++; continue; }
         const id = r.id || 'site:' + site(url);
         if (have.has(id)) continue;
-        have.add(id); t.push({ id, name: r.name, url, kubun: r.kubun, stage: 'crawl', tries: 0, updated_at: St.now() }); added++;
+        have.add(id); t.push({ id, name: r.name, url, kubun: r.kubun, ...(r.employees !== undefined ? { employees: r.employees } : {}), stage: 'crawl', tries: 0, updated_at: St.now() }); added++;
       }
       St.saveTargets(t);
       say(`${rows.length} 行を読み、${added} 社を足しました（重複は1社1回にまとめ、送らない会社 ${blocked} 社は外しました）。次は \`formbot crawl\`。`);
@@ -183,7 +184,7 @@ async function main() {
           while (!stop && next < q.length) {
             const x = q[next++];
             if (!dry && (closedNow(St.loadConfig().settings) || !St.loadConfig().settings.enabled)) { if (!stop) say('時間外になったか、送信が止められたので終わります。'); stop = true; break; }
-            const offer = c.offers.find(o => o.key === x.offer) || c.offers[0];
+            const pick = pickOffer(x, c.offers); const offer = marked(pick.offer);   // 送り分け: どの文面を送るかと、リンクの ?v= の印
             const res = await sendWithTimeout(ctx, { id: x.id, name: x.name, form_url: x.crawl!.form_url, hook: x.hook!, choice: x.choice || '' }, c.profile, offer, { dry, shots: true });
             if (res.result === '要確認:5分で打ち切り') { await ctx.close().catch(() => undefined); ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA }); }
             const { shots, ...detail } = res;
@@ -192,12 +193,12 @@ async function main() {
             if (dry) {   // 送らない試し。入力した画面と、何をどう入力したかを残す（送信の記録とは別）
               const f = `dry_${x.id.replace(/[^\w.-]/g, '_')}.jpg`;
               if (shots?.input) { writeFileSync(St.shotPath(f), Buffer.from(shots.input, 'base64')); say(`      画面: formbot-data/shots/${f}`); }
-              St.logDry({ at: St.now(), id: x.id, name: x.name, offer: offer.key, hook: x.hook, result: res.result, shot: shots?.input ? f : null, detail });
+              St.logDry({ at: St.now(), id: x.id, name: x.name, offer: offer.key, v: pick.v, v_rule: pick.rule, hook: x.hook, result: res.result, shot: shots?.input ? f : null, detail });
               continue;
             }
             x.tries += 1; x.updated_at = St.now();
             if (settled(res) || x.tries >= 2) x.stage = 'done'; else x.retry_after = new Date(Date.now() + 20 * 3600000).toISOString();   // 未送信は次の送信日にもう一度（2回まで）
-            St.logSend({ at: St.now(), id: x.id, name: x.name, result: res.result, clicked: !!res.clicked, detail });
+            St.logSend({ at: St.now(), id: x.id, name: x.name, result: res.result, clicked: !!res.clicked, v: pick.v, v_rule: pick.rule, detail });
             St.saveTargets(t);
             if (next < q.length) await sleep(20000 + Math.random() * 25000);   // 送信の間をあける
           }

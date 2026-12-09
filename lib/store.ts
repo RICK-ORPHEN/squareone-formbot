@@ -11,11 +11,11 @@ export type Settings = DayCfg & { daily_cap: number; enabled: boolean; workers?:
 export type Config = { profile: Profile; offers: Offer[]; rules: { competitors: string; extraNg?: string; target?: string }; settings: Settings; blocklist: string[] };
 export type Stage = 'crawl' | 'judge' | 'queue' | 'done' | 'skip';
 export type TargetRow = {
-  id: string; name: string; url: string; kubun: string; stage: Stage;
+  id: string; name: string; url: string; kubun: string; employees?: number; stage: Stage;
   crawl?: CrawlRec; cand?: Candidate; verdict?: Verdict; hook?: string; offer?: string; choice?: string;
   skip_reason?: string; tries: number; retry_after?: string; updated_at: string;
 };
-export type SendLog = { at: string; id: string; name: string; result: string; clicked: boolean; detail?: unknown };
+export type SendLog = { at: string; id: string; name: string; result: string; clicked: boolean; v?: string; v_rule?: string; detail?: unknown };   // v: 送った文面の印（リンクの ?v=）
 
 export const DIR = process.env.FORMBOT_DIR || join(process.cwd(), 'formbot-data');
 const P = (f: string) => join(DIR, f);
