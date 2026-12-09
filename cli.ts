@@ -161,31 +161,51 @@ async function main() {
       const cap = Math.min(limit, c.settings.daily_cap - (dry ? 0 : todaySends()));
       if (cap <= 0) { say('今日の上限まで送りました。'); break; }
       const t = St.loadTargets();
-      const q = t.filter(x => x.stage === 'queue' && (!x.retry_after || x.retry_after < St.now())).sort((a, b) => a.tries - b.tries).slice(0, cap);
-      if (!q.length) { say('送信待ちの会社はありません。'); break; }
-      say(`${q.length} 社に${dry ? '入力だけ試します（送信しません）' : '送ります'}。`);
-      const br = await launch(); let ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA });
-      try {
-        for (const [k, x] of q.entries()) {
-          if (!dry && (closedNow(St.loadConfig().settings) || !St.loadConfig().settings.enabled)) { say('時間外になったか、送信が止められたので終わります。'); break; }
-          const offer = c.offers.find(o => o.key === x.offer) || c.offers[0];
-          const res = await sendWithTimeout(ctx, { id: x.id, name: x.name, form_url: x.crawl!.form_url, hook: x.hook!, choice: x.choice || '' }, c.profile, offer, { dry, shots: true });
-          if (res.result === '要確認:5分で打ち切り') { await ctx.close().catch(() => undefined); ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA }); }
-          const { shots, ...detail } = res;
-          if (shots?.result && res.result !== '送信済み') writeFileSync(St.shotPath(`${x.id.replace(/[^\w.-]/g, '_')}.jpg`), Buffer.from(shots.result, 'base64'));
-          say(`  ${k + 1}/${q.length} ${res.result}`);
-          if (dry) {   // 送らない試し。入力した画面と、何をどう入力したかを残す（送信の記録とは別）
-            const f = `dry_${x.id.replace(/[^\w.-]/g, '_')}.jpg`;
-            if (shots?.input) { writeFileSync(St.shotPath(f), Buffer.from(shots.input, 'base64')); say(`      画面: formbot-data/shots/${f}`); }
-            St.logDry({ at: St.now(), id: x.id, name: x.name, offer: offer.key, hook: x.hook, result: res.result, shot: shots?.input ? f : null, detail });
-            continue;
+      // 一度ボタンを押したフォームには、別の会社名でも送らない（グループ会社の共通窓口など）。同じ実行の中でも同じフォームは1回だけ
+      const clickedIds = new Set(St.loadSends().filter(s => s.clicked || s.result === '送信済み').map(s => s.id));
+      const usedForm = new Set(t.filter(x => clickedIds.has(x.id) && x.crawl?.form_url).map(x => x.crawl!.form_url));
+      const q: St.TargetRow[] = [];
+      for (const x of t.filter(x => x.stage === 'queue' && (!x.retry_after || x.retry_after < St.now())).sort((a, b) => a.tries - b.tries)) {
+        const f = x.crawl?.form_url || '';
+        if (usedForm.has(f)) { x.stage = 'skip'; x.skip_reason = '同じフォームに送信済み'; x.updated_at = St.now(); continue; }
+        usedForm.add(f); q.push(x);
+        if (q.length >= cap) break;
+      }
+      if (!q.length) { St.saveTargets(t); say('送信待ちの会社はありません。'); break; }
+      const workers = Math.max(1, Math.min(8, Number(opt('workers', String(c.settings.workers || 1))) || 1));
+      say(`${q.length} 社に${dry ? '入力だけ試します（送信しません）' : '送ります'}${workers > 1 ? `（${workers} 社ずつ並行）` : ''}。`);
+      const br = await launch(); let next = 0, done = 0, stop = false;
+      // 送り手ごとに別のブラウザ画面の組を持つ。会社は next を1つずつ進めて取るので、同じ会社を2つの送り手が取ることはない
+      const worker = async (w: number) => {
+        let ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA });
+        if (w && !dry) await sleep(w * (6000 + Math.random() * 6000));   // 出だしをずらす
+        try {
+          while (!stop && next < q.length) {
+            const x = q[next++];
+            if (!dry && (closedNow(St.loadConfig().settings) || !St.loadConfig().settings.enabled)) { if (!stop) say('時間外になったか、送信が止められたので終わります。'); stop = true; break; }
+            const offer = c.offers.find(o => o.key === x.offer) || c.offers[0];
+            const res = await sendWithTimeout(ctx, { id: x.id, name: x.name, form_url: x.crawl!.form_url, hook: x.hook!, choice: x.choice || '' }, c.profile, offer, { dry, shots: true });
+            if (res.result === '要確認:5分で打ち切り') { await ctx.close().catch(() => undefined); ctx = await br.newContext({ locale: 'ja-JP', userAgent: UA }); }
+            const { shots, ...detail } = res;
+            if (shots?.result && res.result !== '送信済み') writeFileSync(St.shotPath(`${x.id.replace(/[^\w.-]/g, '_')}.jpg`), Buffer.from(shots.result, 'base64'));
+            say(`  ${++done}/${q.length} ${res.result}`);
+            if (dry) {   // 送らない試し。入力した画面と、何をどう入力したかを残す（送信の記録とは別）
+              const f = `dry_${x.id.replace(/[^\w.-]/g, '_')}.jpg`;
+              if (shots?.input) { writeFileSync(St.shotPath(f), Buffer.from(shots.input, 'base64')); say(`      画面: formbot-data/shots/${f}`); }
+              St.logDry({ at: St.now(), id: x.id, name: x.name, offer: offer.key, hook: x.hook, result: res.result, shot: shots?.input ? f : null, detail });
+              continue;
+            }
+            x.tries += 1; x.updated_at = St.now();
+            if (settled(res) || x.tries >= 2) x.stage = 'done'; else x.retry_after = new Date(Date.now() + 20 * 3600000).toISOString();   // 未送信は次の送信日にもう一度（2回まで）
+            St.logSend({ at: St.now(), id: x.id, name: x.name, result: res.result, clicked: !!res.clicked, detail });
+            St.saveTargets(t);
+            if (next < q.length) await sleep(20000 + Math.random() * 25000);   // 送信の間をあける
           }
-          x.tries += 1; x.updated_at = St.now();
-          if (settled(res) || x.tries >= 2) x.stage = 'done'; else x.retry_after = new Date(Date.now() + 20 * 3600000).toISOString();   // 未送信は次の送信日にもう一度（2回まで）
-          St.logSend({ at: St.now(), id: x.id, name: x.name, result: res.result, clicked: !!res.clicked, detail });
-          St.saveTargets(t);
-          if (k < q.length - 1) await sleep(20000 + Math.random() * 25000);   // 送信の間をあける
-        }
+        } finally { await ctx.close().catch(() => undefined); }
+      };
+      try {
+        await Promise.all(Array.from({ length: Math.min(workers, q.length) }, (_, w) => worker(w)));
+        St.saveTargets(t);
       } finally { await br.close().catch(() => undefined); }
       break;
     }
@@ -207,7 +227,7 @@ async function main() {
   crawl [--limit 50]   サイトから問い合わせフォームを探す（送信しない）
   judge-prep [--n 30]  Claude Code に判定してもらう会社と決まりを出す
   judge-apply          Claude Code の答え（judge/answer.json）を取り込む
-  send [--dry]         送る（--dry は入力だけ試して送らない）
+  send [--dry] [--workers N]  送る（--dry は入力だけ試して送らない。--workers で N 社ずつ並行）
   block 社名やURL       送らない会社を足す
   status               状況を見る
 

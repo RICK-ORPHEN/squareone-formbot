@@ -7,7 +7,7 @@ import type { Candidate } from './triage.ts';
 import type { Verdict } from './judge.ts';
 import type { DayCfg } from './bizday.ts';
 
-export type Settings = DayCfg & { daily_cap: number; enabled: boolean };
+export type Settings = DayCfg & { daily_cap: number; enabled: boolean; workers?: number };   // workers: 同時に送る数（既定1・最大8）
 export type Config = { profile: Profile; offers: Offer[]; rules: { competitors: string; extraNg?: string; target?: string }; settings: Settings; blocklist: string[] };
 export type Stage = 'crawl' | 'judge' | 'queue' | 'done' | 'skip';
 export type TargetRow = {
