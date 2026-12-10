@@ -66,6 +66,14 @@ test('従業員数が大きい順でも最小の区分を選ぶ', async () => {
   assert.equal(p.data.emp, 'a');
 });
 
+test('職種の選択肢の「営業」は営業目的の申告にしない', async () => {
+  const r = await sendOne(ctx, rec('/jobtype'), profile, msg);
+  assert.equal(r.result, '送信済み', JSON.stringify(r).slice(0, 1500));
+  const p = posts.find(x => x.path === '/jobtype/post')!;
+  assert.equal(p.data.ty01, undefined);
+  assert.equal(p.data.ty02, undefined);
+});
+
 test('営業お断りは送らない', async () => {
   const r = await sendOne(ctx, rec('/ng'), profile, msg);
   assert.match(r.result, /^送れず:営業お断り/);

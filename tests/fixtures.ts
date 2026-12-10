@@ -61,6 +61,13 @@ const FORMS: Record<string, string> = {
     <dt>従業員数<span>必須</span></dt><dd><label><input type="radio" name="emp" value="e" required>5000名以上</label><label><input type="radio" name="emp" value="d">1000〜4999名</label><label><input type="radio" name="emp" value="c">300〜999名</label><label><input type="radio" name="emp" value="b">50〜299名</label><label><input type="radio" name="emp" value="a">50名未満</label></dd>
     <dt>お問い合わせ内容</dt><dd><textarea name="body" required></textarea></dd>
     </dl><label><input type="checkbox" name="agree" required>個人情報の取り扱いに同意する</label><button type="submit">送信する</button></form>`),
+  // 求人の職種の選択肢に「営業」がある（12/10 ファイン工業で印を付けた）。営業目的の申告ではないので触らない
+  '/jobtype': page(`<h1>お問い合わせ</h1><form method="post" action="/jobtype/post"><table>
+    <tr><th>会社名</th><td><input name="co" required></td></tr>
+    <tr><th>メールアドレス</th><td><input type="email" name="em" required></td></tr>
+    <tr><th>どの職種を希望されますか？</th><td><label><input type="checkbox" name="ty01" value="営業">営業</label><label><input type="checkbox" name="ty02" value="営業事務">営業事務</label><label><input type="checkbox" name="ty03" value="配送スタッフ">配送スタッフ</label></td></tr>
+    <tr><th>お問い合わせ内容</th><td><textarea name="body" required></textarea></td></tr>
+    </table><label><input type="checkbox" name="agree" required>個人情報の取り扱いに同意する</label><button type="submit">送信する</button></form>`),
   // 営業お断り
   '/ng': page(`<h1>お問い合わせ</h1><p>営業目的のお問い合わせはご遠慮ください。</p><form><input name="n"><input name="m" type="email"><textarea name="b"></textarea><button>送信</button></form>`),
   // 画像認証
