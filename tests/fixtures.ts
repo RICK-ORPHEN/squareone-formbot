@@ -74,6 +74,33 @@ const FORMS: Record<string, string> = {
   '/captcha': page(`<form><input name="captcha_code"><img src="/captcha.png"><textarea name="b"></textarea><button>送信</button></form>`),
 };
 
+// Google フォームの型: input に name も label も無く、見出しは aria-labelledby の先にある。選択肢は div[role=radio]。完了は「回答を記録しました」
+const gq = (n: number, title: string, req: boolean, field: string) => `<div role="listitem" data-req="${req ? 1 : ''}"><div><div><div role="heading" aria-level="3" id="i${n}"><span>${title}</span>${req ? `<span id="r${n}" aria-label="必須の質問"> *</span>` : ''}</div></div></div><div><div><div><div><div>${field}</div><div aria-hidden="true">回答を入力</div></div></div></div></div><div role="alert" id="e${n}"></div></div>`;
+const gt = (n: number, k: string) => `<input type="text" autocomplete="off" data-k="${k}" aria-labelledby="i${n} r${n}" aria-describedby="e${n}"${k === "addr" ? "" : " required"}>`;
+const gr = (k: string, n: number, opts: string[], other = false) => `<div role="radiogroup" aria-labelledby="i${n} r${n}" aria-required="true" data-k="${k}">${opts.map(o => `<label><div role="radio" aria-checked="false" aria-label="${o}" data-value="${o}" tabindex="0" style="display:inline-block;width:20px;height:20px"></div><span>${o}</span></label>`).join('')}${other ? `<div><label><div role="radio" aria-checked="false" aria-label="その他:" data-value="__other_option__" tabindex="0" style="display:inline-block;width:20px;height:20px"></div><span>その他:</span></label><input type="text" aria-label="その他の回答" data-other="${k}"></div>` : ''}</div>`;
+const gform = (path: string, qs: string) => page(`<h1>お問い合わせ</h1><div>* 必須の質問です</div><form onsubmit="return false">${qs}<div role="button" tabindex="0" id="go"><span>送信</span></div><div role="button" tabindex="0"><span>フォームをクリア</span></div></form>
+  <script>
+  document.querySelectorAll('[role=radio],[role=checkbox]').forEach(o => o.addEventListener('click', e => { e.preventDefault(); o.closest('[data-k]').querySelectorAll('[aria-checked]').forEach(x => x.setAttribute('aria-checked', String(x === o))); }));
+  document.getElementById('go').onclick = async () => { const d = {}; let ng = 0;
+    document.querySelectorAll('[role=listitem]').forEach(q => { const f = q.querySelector('input[data-k],textarea[data-k]'), g = q.querySelector('[role=radiogroup],[role=list]'); let v = '', k = '';
+      if (g) { k = g.dataset.k; const c = g.querySelector('[aria-checked=true]'); v = c ? c.dataset.value : ''; if (v === '__other_option__') { const t = g.querySelector('[data-other]').value; v = t ? 'その他:' + t : ''; } } else { k = f.dataset.k; v = f.value; }
+      d[k] = v; const bad = q.dataset.req && !v; q.querySelector('[role=alert]').innerText = bad ? 'この質問は必須です' : ''; if (bad) ng++; });
+    if (ng) return; await fetch('${path}/post', { method: 'POST', body: new URLSearchParams(d) }); document.body.innerHTML = '<h1>お問い合わせ</h1><div>回答を記録しました。</div><a href="#">別の回答を送信</a>'; };
+  </script>`);
+const gbody = (n: number) => gq(n, 'お問い合わせ内容', true, `<textarea data-k="body" aria-labelledby="i${n} r${n}" rows="3" required></textarea>`);
+const GFORMS: Record<string, string> = {
+  '/gform': gform('/gform', gq(1, '会社名', true, gt(1, 'co')) + gq(2, 'お名前', true, gt(2, 'name')) + gq(3, 'フリガナ', true, gt(3, 'kana')) + gq(4, 'メールアドレス', true, gt(4, 'mail')) + gq(5, '電話番号', true, gt(5, 'tel')) + gq(6, 'ご住所', false, gt(6, 'addr')) + gbody(7)),
+  '/gform-radio': gform('/gform-radio', gq(1, '貴社名', true, gt(1, 'co')) + gq(2, 'ご担当者名', true, gt(2, 'name')) + gq(3, 'お問い合わせ種別', true, gr('kind', 3, ['製品の購入', '採用'], true)) + gq(4, '従業員数', true, gr('emp', 4, ['1000名以上', '50〜999名', '50名未満'])) + gbody(5)),
+  // 見出しから決められない必須の欄は、推測で埋めずに空のまま（送らない）
+  '/gform-unknown': gform('/gform-unknown', gq(1, '会社名', true, gt(1, 'co')) + gq(2, 'ご予算', true, gt(2, 'budget')) + gbody(3)),
+  // 個人情報の同意（role=checkbox）は印を付け、メルマガには付けない。営業目的かの問いには「はい」と正直に答える
+  '/gform-agree': gform('/gform-agree', gq(1, '会社名', true, gt(1, 'co')) + gq(2, '個人情報の取り扱い', true, gr('agree', 2, ['同意しない', '同意する']).replaceAll('role="radio"', 'role="checkbox"').replace('role="radiogroup"', 'role="list"')) + gq(3, '営業目的のご連絡ですか？', true, gr('sales', 3, ['いいえ', 'はい'])) + gq(4, 'メールマガジン', false, gr('mm', 4, ['配信に同意する'])) + gbody(5)),
+  // 必須の選択肢でも、決められないものは選ばない
+  '/gform-unknown-radio': gform('/gform-unknown-radio', gq(1, '会社名', true, gt(1, 'co')) + gq(2, 'ご来店の希望店舗', true, gr('shop', 2, ['青山店', '梅田店'])) + gbody(3)),
+  // 営業ではないことの申告は、Google フォームの選択肢でも送らない
+  '/gform-decl': gform('/gform-decl', gq(1, '会社名', true, gt(1, 'co')) + gq(2, 'ご確認', true, gr('decl', 2, ['営業目的ではありません'])) + gbody(3)),
+};
+
 export const posts: { path: string; data: Record<string, string> }[] = [];
 
 export function start(): Promise<{ server: Server; base: string }> {
@@ -90,12 +117,12 @@ export function start(): Promise<{ server: Server; base: string }> {
             return r.end(page(`<p>入力内容をご確認ください。</p><table>${show}</table><form method="post" action="/confirm/send">${hidden}<button type="button" onclick="history.back()">戻る</button><button type="submit">送信する</button></form>`));
           }
           posts.push({ path: url.pathname, data });
-          return r.end(url.pathname === '/inline/post' ? 'ok' : page('<p>送信が完了しました。ありがとうございました。</p>'));
+          return r.end(url.pathname === '/inline/post' || url.pathname.startsWith('/gform') ? 'ok' : page('<p>送信が完了しました。ありがとうございました。</p>'));
         });
         return;
       }
       r.setHeader('content-type', 'text/html; charset=utf-8');
-      r.end(FORMS[url.pathname] || page('not found'));
+      r.end(FORMS[url.pathname] || GFORMS[url.pathname] || page('not found'));
     }).listen(0, () => res({ server, base: `http://127.0.0.1:${(server.address() as { port: number }).port}` }));
   });
 }
