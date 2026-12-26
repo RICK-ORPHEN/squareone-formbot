@@ -1,7 +1,7 @@
 // Google フォーム（見出しが aria-labelledby の先・選択肢が role=radio・完了が「回答を記録しました」）を、手元の模擬フォームで確かめる
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, posts, profile, msg } from './fixtures.ts';
+import { start, posts, profile, msg, CONSENT_OK, CONSENT_NG } from './fixtures.ts';
 import { launch, UA } from '../lib/browser.ts';
 import { sendOne } from '../lib/send.ts';
 import { DONE_RE } from '../lib/sendcore.ts';
@@ -54,4 +54,18 @@ test('Google フォーム: 決められない必須の選択肢は選ばず、�
 test('完了の言葉: Google の完了文は通し、入力前の案内文は通さない', () => {
   for (const t of ['回答を記録しました。', '回答が記録されました', 'Your response has been recorded.', 'お問い合わせありがとうございました']) assert.ok(DONE_RE.test(t), t);
   for (const t of ['回答を記録するため、メールアドレスを入力してください', 'Google にログインすると作業内容を保存できます', '* 必須の質問です', '録音を記録しています', 'この質問は必須です']) assert.ok(!DONE_RE.test(t), t);
+});
+
+test('Google フォーム: 規約・個人情報の確認の「はい」は選んで送る', async () => {
+  await Promise.all(CONSENT_OK.map(async ([t, o], i) => {
+    const r = await sendOne(ctx, rec(`/gform-c-ok${i}`), profile, msg);
+    assert.equal(r.result, '送信済み', t + JSON.stringify(r).slice(0, 800)); assert.equal(sent(`/gform-c-ok${i}`)[0].data.c, o.at(-1), t);
+  }));
+});
+
+test('Google フォーム: 第三者への提供・配信・関係の無い問いの「はい」は選ばず、送らない', async () => {
+  await Promise.all(CONSENT_NG.map(async ([t], i) => {
+    const r = await sendOne(ctx, rec(`/gform-c-ng${i}`), profile, msg);
+    assert.equal(r.result, '未送信:入力エラーの疑い', t + JSON.stringify(r).slice(0, 800)); assert.equal(sent(`/gform-c-ng${i}`).length, 0, t);
+  }));
 });

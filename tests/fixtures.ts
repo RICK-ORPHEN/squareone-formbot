@@ -88,7 +88,12 @@ const gform = (path: string, qs: string) => page(`<h1>お問い合わせ</h1><di
     if (ng) return; await fetch('${path}/post', { method: 'POST', body: new URLSearchParams(d) }); document.body.innerHTML = '<h1>お問い合わせ</h1><div>回答を記録しました。</div><a href="#">別の回答を送信</a>'; };
   </script>`);
 const gbody = (n: number) => gq(n, 'お問い合わせ内容', true, `<textarea data-k="body" aria-labelledby="i${n} r${n}" rows="3" required></textarea>`);
+// 必須の選択肢が「はい」などだけの型。[見出し, 選択肢]。OK＝選んで送る / NG＝選ばずに残す（送らない）
+export const CONSENT_OK: [string, string[]][] = [['プライバシーポリシーをご確認いただきましたか？', ['はい']], ['個人情報の取り扱いに同意いただけますか', ['いいえ', 'はい']], ['利用規約をお読みになりましたか', ['確認しました']], ['個人情報保護方針の確認', ['内容を確認いたしました']], ['Do you agree to our privacy policy?', ['Yes']]];
+export const CONSENT_NG: [string, string[]][] = [['個人情報を第三者へ提供することに同意しますか', ['はい', 'いいえ']], ['個人情報を利用したご案内の配信に同意しますか', ['はい']], ['弊社の製品をお使いですか', ['はい', 'いいえ']], ['プライバシーポリシーに同意しない場合は選んでください', ['はい']], ['プライバシーポリシーをご確認いただきましたか？', ['いいえ']], ['プライバシーポリシーをご確認いただきましたか？', ['はい、メルマガの配信も希望します']], ['ご来店の日時を確認しましたか', ['はい']]];
+const gcheck = (t: string, o: string[]) => gq(1, '会社名', true, gt(1, 'co')) + gq(2, t, true, gr('c', 2, o).replaceAll('role="radio"', 'role="checkbox"').replace('role="radiogroup"', 'role="list"')) + gbody(3);
 const GFORMS: Record<string, string> = {
+  ...Object.fromEntries(([['ok', CONSENT_OK], ['ng', CONSENT_NG]] as const).flatMap(([k, l]) => l.map(([t, o], i) => [`/gform-c-${k}${i}`, gform(`/gform-c-${k}${i}`, gcheck(t, o))]))),
   '/gform': gform('/gform', gq(1, '会社名', true, gt(1, 'co')) + gq(2, 'お名前', true, gt(2, 'name')) + gq(3, 'フリガナ', true, gt(3, 'kana')) + gq(4, 'メールアドレス', true, gt(4, 'mail')) + gq(5, '電話番号', true, gt(5, 'tel')) + gq(6, 'ご住所', false, gt(6, 'addr')) + gbody(7)),
   '/gform-radio': gform('/gform-radio', gq(1, '貴社名', true, gt(1, 'co')) + gq(2, 'ご担当者名', true, gt(2, 'name')) + gq(3, 'お問い合わせ種別', true, gr('kind', 3, ['製品の購入', '採用'], true)) + gq(4, '従業員数', true, gr('emp', 4, ['1000名以上', '50〜999名', '50名未満'])) + gbody(5)),
   // 見出しから決められない必須の欄は、推測で埋めずに空のまま（送らない）
