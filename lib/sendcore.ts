@@ -5,15 +5,17 @@ export type Target = Page | Frame;
 export const pageOf = (t: Target): Page => ('page' in t && typeof (t as Frame).page === 'function' ? (t as Frame).page() : (t as Page));
 export const wait = (t: Target, ms: number) => pageOf(t).waitForTimeout(ms);
 
-export const DONE_RE = /(ありがとうございま|送信(が)?完了|受け?付け?(いた)?しました|受け付けました|送信(いた)?しました|送信されました|承りました|お問い?合わ?せを承り|完了(いた)?しました|Thank you|has been sent|successfully)/i;
+export const DONE_RE = /(ありがとうございま|送信(が)?完了|受け?付け?(いた)?しました|受け付けました|送信(いた)?しました|送信されました|承りました|お問い?合わ?せを承り|完了(いた)?しました|Thank you|has been sent|successfully|回答(を|が)記録(し|され)ました|response has been recorded)/i;
 export const CONFIRM_RE = /(入力内容をご確認|以下の内容で送信|送信ボタンを押して)/;
 const NEXT_RE = /^(確認|入力内容を?確認|内容を?確認|確認画面へ|確認する|次へ|次に進む|送信|送信する|この内容で送信|上記の内容で送信|Submit|Send)/i;
 const BACK_RE = /(戻る|もどる|修正|訂正|リセット|クリア|検索|search|キャンセル|やり直|取り?消|閉じる|ログイン|login|添付|ファイル|参照|選択|住所|郵便|削除|印刷|採用|資料|ダウンロード|メールで|フォーム$|はこちら|再送|コード|一覧|トップ|ホーム|会員|メルマガ|新規登録|×)/i;
+// 第三者への提供や配信への同意を兼ねたボタンは押さない
+export const CONSENT_BTN_RE = /(第(三|３|3)者|共同利用|提供|メルマガ|メールマガジン|配信|案内|お知らせ|広告|受け?取|購読).{0,12}(同意|承諾|了承|希望)|(同意|承諾|了承|希望).{0,12}(第(三|３|3)者|共同利用|メルマガ|メールマガジン|配信|広告|受け?取|購読)/;
 const LOOSE_RE = /(確認|送信|次へ|進む|申し?込|登録|(上記|この|以上)の?内容で|submit|send|confirm|next|register)/i;
 export const CAP_JS = "() => [...document.querySelectorAll('iframe')].some(f => /recaptcha|hcaptcha|turnstile/.test(f.src) && !/size=invisible/.test(f.src) && f.getBoundingClientRect().width > 2)";
 export const NG_RE = /(営業|セールス|売り込み|勧誘|販促|広告).{0,20}(お断り|ご遠慮|控え|返信(いた)?しかね|対応(いた)?しかね|受け付けて(お)?りません|お答えできません)/;
 export const NOURL_RE = /(URL|ＵＲＬ|リンク|https?).{0,14}(含め|含む|含ま|記載|入力|使用).{0,14}(できません|出来ません|ないで|不可|禁止|ご遠慮|送信され|エラー)/i;
-const DECL_JS = String.raw`() => [...document.querySelectorAll('input[type=checkbox], input[type=radio]')].map(e => ((e.labels && e.labels[0]) ? e.labels[0].innerText : '') + ' ' + e.value).find(t => /(営業|セールス|売り込み|勧誘).{0,15}(ではありません|ではない|でない|目的ではな|に該当しません)/.test(t)) || ''`;
+const DECL_JS = String.raw`() => [...document.querySelectorAll('input[type=checkbox], input[type=radio], [role=checkbox], [role=radio]')].map(e => ((e.labels && e.labels[0]) ? e.labels[0].innerText : (e.getAttribute('aria-label') || '')) + ' ' + (e.value || '')).find(t => /(営業|セールス|売り込み|勧誘).{0,15}(ではありません|ではない|でない|目的ではな|に該当しません)/.test(t)) || ''`;
 const LEFT_JS = "() => [...document.querySelectorAll('textarea')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !e.readOnly && !e.disabled; }).length";
 export const BODY_LEFT_JS = "() => [...document.querySelectorAll('textarea')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !e.readOnly && !e.disabled && e.value.length > 40; }).length";
 export const ERR_JS = String.raw`() => { const out = []; const seen = new Set();
@@ -72,7 +74,7 @@ async function cands(handles: ElementHandle[], strict = false): Promise<Cand[]> 
     try {
       if (!(await b.isVisible())) continue;
       const t = await b.evaluate(TEXT_JS);
-      if (!t || t.length > 24 || BACK_RE.test(t)) continue;
+      if (!t || t.length > 24 || BACK_RE.test(t) || CONSENT_BTN_RE.test(t)) continue;
       if (NEXT_RE.test(t)) first.push([b, t]);
       else if (!strict && LOOSE_RE.test(t)) loose.push([b, t]);
     } catch { continue; }
@@ -195,7 +197,7 @@ export const CONSENT_SCROLL_JS = String.raw`() => { let n = 0; for (const e of d
   return n; }`;
 export const STILL_INPUT_JS = "() => [...document.querySelectorAll('textarea')].some(e => { const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && !e.readOnly && !e.disabled; })";
 export const SRVFAIL_RE = /送信に失敗しました|送信できませんでした|failed to send|There was an error trying to send/;
-export const ERRWORD_RE = /(して|入力|選択|チェック)(下さい|ください)|されていません|ません|不正|誤り|正しく|エラー|error|invalid|必須項目/;
+export const ERRWORD_RE = /この質問は必須です|(して|入力|選択|チェック)(下さい|ください)|されていません|ません|不正|誤り|正しく|エラー|error|invalid|必須項目/;
 export const SHOWN_JS = "(k) => (document.body ? document.body.innerText : '').includes(k)";
 export const MODAL_MARK_JS = String.raw`(k) => { const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none'; };
   const txt = e => ((e.innerText || e.value || e.getAttribute('aria-label') || '') + '').trim();
@@ -226,7 +228,7 @@ const COMBO_OPT_JS = String.raw`() => { const vis = e => { const r = e.getBoundi
   if (!os.length) return null;
   const real = os.filter(o => !/選択してください|^-+$/.test(o.innerText.trim()));
   const n1 = o => { const m = (o.innerText || '').replace(/,/g, '').match(/\d+/); return m ? +m[0] : Infinity; }; /* fo-size: 従業員数などの規模の一覧は最小の区分（最後の選択肢にしない） */ const sz = real.filter(o => /\d\s*(名|人)/.test(o.innerText)).length >= 3 ? real.reduce((a, o) => n1(o) < n1(a) ? o : a, real[0]) : null;
-  const o = sz || real.find(o => /^\s*その他|上記以外/.test(o.innerText)) || real.find(o => /その他/.test(o.innerText)) || real.find(o => /全般|一般/.test(o.innerText)) || real[real.length - 1];
+  const o = sz || real.find(o => /^\s*その他|上記以外/.test(o.innerText)) || real.find(o => /その他/.test(o.innerText)) || real.find(o => /全般|一般/.test(o.innerText)) || (real.some(o => /同意|承諾|了承|agree|accept|配信|購読|受け?取|^\s*希望(する|します|しない)|^\s*(はい|いいえ|yes|no)(?![a-zぁ-ん])/i.test(o.innerText)) ? real.find(o => /希望しない|不要/.test(o.innerText)) : real[real.length - 1]);   /* 同意・受け取りの一覧では、最後の選択肢を選ばない */
   if (!o) return null; o.setAttribute('data-fo-opt', '1'); return o.innerText.trim().slice(0, 30); }`;
 
 export async function fillCombos(t: Target): Promise<string[]> {
