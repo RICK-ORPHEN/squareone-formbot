@@ -9,6 +9,8 @@ export const DONE_RE = /(ありがとうございま|送信(が)?完了|受け?�
 export const CONFIRM_RE = /(入力内容をご確認|以下の内容で送信|送信ボタンを押して)/;
 const NEXT_RE = /^(確認|入力内容を?確認|内容を?確認|確認画面へ|確認する|次へ|次に進む|送信|送信する|この内容で送信|上記の内容で送信|Submit|Send)/i;
 const BACK_RE = /(戻る|もどる|修正|訂正|リセット|クリア|検索|search|キャンセル|やり直|取り?消|閉じる|ログイン|login|添付|ファイル|参照|選択|住所|郵便|削除|印刷|採用|資料|ダウンロード|メールで|フォーム$|はこちら|再送|コード|一覧|トップ|ホーム|会員|メルマガ|新規登録|×)/i;
+// 第三者への提供や配信への同意を兼ねたボタンは押さない
+export const CONSENT_BTN_RE = /(第(三|３|3)者|共同利用|提供|メルマガ|メールマガジン|配信|案内|お知らせ|広告|受け?取|購読).{0,12}(同意|承諾|了承|希望)|(同意|承諾|了承|希望).{0,12}(第(三|３|3)者|共同利用|メルマガ|メールマガジン|配信|広告|受け?取|購読)/;
 const LOOSE_RE = /(確認|送信|次へ|進む|申し?込|登録|(上記|この|以上)の?内容で|submit|send|confirm|next|register)/i;
 export const CAP_JS = "() => [...document.querySelectorAll('iframe')].some(f => /recaptcha|hcaptcha|turnstile/.test(f.src) && !/size=invisible/.test(f.src) && f.getBoundingClientRect().width > 2)";
 export const NG_RE = /(営業|セールス|売り込み|勧誘|販促|広告).{0,20}(お断り|ご遠慮|控え|返信(いた)?しかね|対応(いた)?しかね|受け付けて(お)?りません|お答えできません)/;
@@ -72,7 +74,7 @@ async function cands(handles: ElementHandle[], strict = false): Promise<Cand[]> 
     try {
       if (!(await b.isVisible())) continue;
       const t = await b.evaluate(TEXT_JS);
-      if (!t || t.length > 24 || BACK_RE.test(t)) continue;
+      if (!t || t.length > 24 || BACK_RE.test(t) || CONSENT_BTN_RE.test(t)) continue;
       if (NEXT_RE.test(t)) first.push([b, t]);
       else if (!strict && LOOSE_RE.test(t)) loose.push([b, t]);
     } catch { continue; }
@@ -226,7 +228,7 @@ const COMBO_OPT_JS = String.raw`() => { const vis = e => { const r = e.getBoundi
   if (!os.length) return null;
   const real = os.filter(o => !/選択してください|^-+$/.test(o.innerText.trim()));
   const n1 = o => { const m = (o.innerText || '').replace(/,/g, '').match(/\d+/); return m ? +m[0] : Infinity; }; /* fo-size: 従業員数などの規模の一覧は最小の区分（最後の選択肢にしない） */ const sz = real.filter(o => /\d\s*(名|人)/.test(o.innerText)).length >= 3 ? real.reduce((a, o) => n1(o) < n1(a) ? o : a, real[0]) : null;
-  const o = sz || real.find(o => /^\s*その他|上記以外/.test(o.innerText)) || real.find(o => /その他/.test(o.innerText)) || real.find(o => /全般|一般/.test(o.innerText)) || real[real.length - 1];
+  const o = sz || real.find(o => /^\s*その他|上記以外/.test(o.innerText)) || real.find(o => /その他/.test(o.innerText)) || real.find(o => /全般|一般/.test(o.innerText)) || (real.some(o => /同意|承諾|了承|agree|accept|配信|購読|受け?取|^\s*希望(する|します|しない)|^\s*(はい|いいえ|yes|no)(?![a-zぁ-ん])/i.test(o.innerText)) ? real.find(o => /希望しない|不要/.test(o.innerText)) : real[real.length - 1]);   /* 同意・受け取りの一覧では、最後の選択肢を選ばない */
   if (!o) return null; o.setAttribute('data-fo-opt', '1'); return o.innerText.trim().slice(0, 30); }`;
 
 export async function fillCombos(t: Target): Promise<string[]> {
